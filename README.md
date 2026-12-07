@@ -13,3 +13,14 @@
 部署：pm2（`ecosystem.config.cjs`，服務名 `folk-qian-api`）。金鑰走 `.env`（不進版控）；
 `OPENAI_API_KEY` 未設時 `/healthz` 回 503＝功能閘門，非故障。
 規格與決策脈絡見 folk.tw repo 的 `docs/temple-partner-links.md` §P2 與 `docs/qian-interactive.md`。
+
+## 資安防線（2026-12-07）
+
+- **認人**：只用 `req.ip`；trust proxy 只信 NPM 容器那一跳（`client-ip.mjs`），客戶端自塞的 `X-Forwarded-For` 換不到新額度。
+  ⚠️ 已知缺口在 NPM 端：IPv6 訪客經 docker-proxy 進 NPM，來源一律是 `172.18.0.1`——
+  ① 本服務只能把所有 IPv6 訪客認成同一人（共用每 IP 額度）；
+  ② NPM 全域 `set_real_ip_from 172.16.0.0/12`＋`real_ip_header X-Real-IP`，IPv6 訪客自帶 `X-Real-IP` 就能改掉 NPM 附加的值。
+  全站每日上限 `DAILY_CAP` 仍兜住 OpenAI 花費上限。
+- **上傳**：檔頭 magic bytes 只收 JPEG／PNG／WebP，其他 415；超過 8MB 回 413。
+- **sharp**：一律經 `img()`（`limitInputPixels`、`failOn: 'warning'`），用不到的解碼器（HEIF、TIFF…）以 `sharp.block` 封鎖。
+- **測試**：`npm test`（起子行程＋本機 mock OpenAI，不燒額度；`OPENAI_BASE_URL` 指向 mock）。

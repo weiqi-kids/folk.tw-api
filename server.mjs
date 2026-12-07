@@ -15,6 +15,16 @@
 //
 // 資料源：直接讀 /mnt/folk-tw/folk.tw 的 poems.json 與 temple-partners.json（10 分鐘快取），
 //   只服務 active 合作廟＋真實存在的籤——兩者都不成立就 400。
+//
+// 🔒 資安（2026-12-07）：
+//   - 認人只用 req.ip。trust proxy 只信 NPM 容器那一跳（見 npmHop），
+//     express 取 X-Forwarded-For 最右邊、由 NPM 附加的那一個值；客戶端自己塞的 XFF 換不到新額度。
+//     ⚠️ 已知缺口：NPM 全域 realip 信任 172.16.0.0/12 的 X-Real-IP，而 IPv6 訪客經 docker-proxy
+//     進來來源正是 172.18.0.1 → IPv6 訪客可用 X-Real-IP 改掉 NPM 附加的值。要在 NPM 端補（見 README）。
+//     api.folk.tw 沒走 Cloudflare 代理（DNS 直指本機），所以不採信 CF-Connecting-IP。
+//   - 上傳照片看檔頭 magic bytes，只收 JPEG／PNG／WebP（OpenAI images/edits 也只吃這三種），
+//     其他一律 415；瀏覽器自報的 mimetype 不採信。
+//   - sharp 一律經 img()：限制輸入像素、遇解碼警告即失敗，並封鎖用不到的解碼器。
 import express from 'express';
 import multer from 'multer';
 import sharp from 'sharp';
@@ -26,6 +36,8 @@ import { cardStyleSvg } from './style.mjs';
 import { STYLE_PRESETS, DEFAULT_STYLE } from './style-presets.mjs';
 import { submitWhisper, approvedFor } from './whispers.mjs';
 import { submitLead } from './leads.mjs';
+import { sniffImage } from './image-guard.mjs';
+import { npmHop } from './client-ip.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 
@@ -35,6 +47,15 @@ const IP_DAILY = Number(process.env.IP_DAILY || 5);
 const DAILY_CAP = Number(process.env.DAILY_CAP || 80);
 const MODEL = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1';
 const ORIGIN = 'https://folk.tw';
+const OPENAI_BASE = process.env.OPENAI_BASE_URL || 'https://api.openai.com'; // 測試指向 mock，不燒額度
+const TRUST_PROXY = process.env.TRUST_PROXY || npmHop;
+
+// ── 影像解碼防線 ─────────────────────────────────────────────────────────────
+// 底圖與 OpenAI 產出都是 1024×1536，上限留 2048×3072 的餘裕；解碼警告即失敗。
+const SHARP_OPTS = { limitInputPixels: 2048 * 3072, failOn: 'warning' };
+const img = (input) => sharp(input, SHARP_OPTS);
+// 用不到的解碼器直接封鎖（SVG 要留：疊字層靠它）
+sharp.block({ operation: ['VipsForeignLoadHeif', 'VipsForeignLoadTiff', 'VipsForeignLoadJp2k', 'VipsForeignLoadJxl', 'VipsForeignLoadMagick', 'VipsForeignLoadPdf', 'VipsForeignLoadOpenslide', 'VipsForeignLoadFits', 'VipsForeignLoadMat', 'VipsForeignLoadVips', 'VipsForeignLoadAnalyze', 'VipsForeignLoadRad', 'VipsForeignLoadPpm', 'VipsForeignLoadCsv', 'VipsForeignLoadMatrix'] });
 
 // ── 資料快取（10 分鐘重讀，改 partners/poems 不需重啟）───────────────────────
 let cache = { at: 0, poems: new Map(), partners: new Map() };
@@ -114,7 +135,7 @@ async function stylize(photo, mimetype, preset = DEFAULT_STYLE) {
     : `藝術風格：${preset.name}，`;
   const fd = new FormData();
   fd.append('model', MODEL);
-  fd.append('image', new Blob([photo], { type: mimetype }), 'photo.png');
+  fd.append('image', new Blob([photo], { type: mimetype }), `photo.${mimetype.split('/')[1]}`);
   fd.append('size', '1024x1536');
   fd.append('quality', process.env.OPENAI_IMAGE_QUALITY || 'medium');
   fd.append(
@@ -123,7 +144,7 @@ async function stylize(photo, mimetype, preset = DEFAULT_STYLE) {
       styleClause +
       '直式構圖。畫面中不得出現任何文字、字母或數字。',
   );
-  const res = await fetch('https://api.openai.com/v1/images/edits', {
+  const res = await fetch(`${OPENAI_BASE}/v1/images/edits`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
     body: fd,
@@ -134,12 +155,26 @@ async function stylize(photo, mimetype, preset = DEFAULT_STYLE) {
     const refused = res.status === 400 && /safety|moderation|policy/i.test(msg);
     throw Object.assign(new Error(msg), { status: refused ? 422 : 502 });
   }
-  return Buffer.from(body.data[0].b64_json, 'base64');
+  const out = Buffer.from(body.data[0].b64_json, 'base64');
+  if (!sniffImage(out)) throw Object.assign(new Error('openai returned non-image'), { status: 502 });
+  return out;
 }
 
 const app = express();
 app.disable('x-powered-by');
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
+app.set('trust proxy', TRUST_PROXY);
+const clientIp = (req) => req.ip || '?';
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 10, fieldSize: 4 * 1024, parts: 11 },
+});
+// multer 超限（檔案過大、欄位過多）回 413，不要掉成 500
+const uploadPhoto = (req, res, next) =>
+  upload.single('photo')(req, res, (err) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError) return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'too_large' : 'bad_request' });
+    next(err);
+  });
 app.use((req, res, next) => {
   res.set('Access-Control-Allow-Origin', ORIGIN);
   next();
@@ -162,7 +197,7 @@ app.post('/v1/whispers', express.urlencoded({ extended: false, limit: '4kb' }), 
   const { poems } = data();
   const poem = poems.get(String(req.body.poem || ''));
   if (!poem) return res.status(400).json({ error: 'bad_request' });
-  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || '?';
+  const ip = clientIp(req);
   const day = taipeiDay();
   if (whisperQuota.day !== day) whisperQuota = { day, byIp: new Map() };
   const n = whisperQuota.byIp.get(ip) ?? 0;
@@ -179,7 +214,7 @@ app.post('/v1/whispers', express.urlencoded({ extended: false, limit: '4kb' }), 
 // ⚠️ 與 OPENAI_API_KEY 無關——healthz 503 時本端點照常收單，前端別拿 healthz 閘這個表單。
 let leadQuota = { day: taipeiDay(), byIp: new Map() };
 app.post('/v1/temple-lead', express.urlencoded({ extended: false, limit: '8kb' }), (req, res) => {
-  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || '?';
+  const ip = clientIp(req);
   const day = taipeiDay();
   if (leadQuota.day !== day) leadQuota = { day, byIp: new Map() };
   const n = leadQuota.byIp.get(ip) ?? 0;
@@ -231,7 +266,7 @@ app.get('/v1/card-preview/:poemId/:styleKey', async (req, res) => {
       return res.set('Cache-Control', 'public, max-age=86400').type('webp').send(readFileSync(cacheFile));
     }
     const W = 1024, H = 1536;
-    const full = await sharp(pick.path)
+    const full = await img(pick.path)
       .resize(W, H, { fit: 'cover' })
       .composite([
         { input: cardStyleSvg(poem, W, H, preset) },
@@ -239,7 +274,7 @@ app.get('/v1/card-preview/:poemId/:styleKey', async (req, res) => {
       ])
       .png()
       .toBuffer();
-    const webp = await sharp(full).resize(480, 720).webp({ quality: 82 }).toBuffer();
+    const webp = await img(full).resize(480, 720).webp({ quality: 82 }).toBuffer();
     mkdirSync(dirname(cacheFile), { recursive: true });
     writeFileSync(cacheFile, webp);
     res.set('Cache-Control', 'public, max-age=86400').type('webp').send(webp);
@@ -263,7 +298,7 @@ app.get('/v1/qian-card/:poemId', async (req, res) => {
     const pick = poem ? bgFor(wanted ?? randomPreset(), poem.id) : null;
     if (!poem || !pick) return res.status(404).json({ error: 'not_found' });
     const W = 1024, H = 1536;
-    const png = await sharp(pick.path)
+    const png = await img(pick.path)
       .resize(W, H, { fit: 'cover' })
       .composite([
         { input: cardStyleSvg(poem, W, H, pick.preset) },
@@ -279,7 +314,7 @@ app.get('/v1/qian-card/:poemId', async (req, res) => {
   }
 });
 
-app.post('/v1/qian-card', upload.single('photo'), async (req, res) => {
+app.post('/v1/qian-card', uploadPhoto, async (req, res) => {
   try {
     if (!process.env.OPENAI_API_KEY) return res.status(503).json({ error: 'disabled' });
     const { poems, partners } = data();
@@ -289,18 +324,19 @@ app.post('/v1/qian-card', upload.single('photo'), async (req, res) => {
     const templeParam = String(req.body.temple || '');
     const partner = templeParam ? partners.get(templeParam) : null;
     const photo = req.file;
-    if (!poem || (templeParam && !partner) || !photo || !/^image\//.test(photo.mimetype)) return res.status(400).json({ error: 'bad_request' });
-    const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || '?';
-    if (!takeQuota(ip)) return res.status(429).json({ error: 'quota' });
+    if (!poem || (templeParam && !partner) || !photo) return res.status(400).json({ error: 'bad_request' });
+    const photoType = sniffImage(photo.buffer); // 不信瀏覽器自報的 mimetype
+    if (!photoType) return res.status(415).json({ error: 'unsupported_media_type' });
+    if (!takeQuota(clientIp(req))) return res.status(429).json({ error: 'quota' });
 
     // style 可指定（'01'…'10'，前端風格選擇器）；未指定＝合作廟走 01、一般隨機
     const styleParam = String(req.body.style || '');
     const chosen = presetByKey(styleParam);
     if (styleParam && !chosen) return res.status(400).json({ error: 'bad_style' });
     const preset = chosen ?? (partner ? DEFAULT_STYLE : randomPreset());
-    const art = await stylize(photo.buffer, photo.mimetype, preset);
+    const art = await stylize(photo.buffer, photoType, preset);
     const W = 1024, H = 1536;
-    const png = await sharp(art)
+    const png = await img(art)
       .resize(W, H, { fit: 'cover' })
       .composite([
         { input: cardStyleSvg(poem, W, H, preset) },
@@ -314,6 +350,13 @@ app.post('/v1/qian-card', upload.single('photo'), async (req, res) => {
     console.error(`[qian-card] fail ${e.status ?? 500} ${e.message}`);
     res.status(e.status ?? 500).json({ error: e.status === 422 ? 'photo_rejected' : 'generation_failed' });
   }
+});
+
+// 兜底：不讓 express 預設錯誤頁把 stack 吐給外部
+app.use((err, req, res, next) => {
+  const status = Number(err.status || err.statusCode) || 500;
+  if (status >= 500) console.error(`[error] ${req.method} ${req.path} ${err.message}`);
+  res.status(status).json({ error: status >= 500 ? 'internal' : 'bad_request' });
 });
 
 app.listen(PORT, '0.0.0.0', () => console.log(`folk-qian-api on :${PORT} (cap ${DAILY_CAP}/day, ${IP_DAILY}/ip)`));
