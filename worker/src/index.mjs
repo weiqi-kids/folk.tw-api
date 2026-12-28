@@ -1,5 +1,5 @@
 // api.folk.tw（Cloudflare Worker 版）。端點、狀態碼、快取標頭、CORS 與錯誤格式對齊 ../../server.mjs。
-// 圖片全部預產好放在 R2（folk-tw-assets 的 qian/），這裡只供檔；部署、發佈、審核、切換見根目錄 README「Cloudflare 版」。
+// 圖片全部預產好放在 R2（folk-tw-cards），這裡只供檔；部署、發佈、審核、切換見根目錄 README「Cloudflare 版」。
 import { STYLE_PRESETS } from '../../style-presets.mjs';
 import { listWhispers, postWhisper } from './whispers.mjs';
 import { postLead } from './leads.mjs';

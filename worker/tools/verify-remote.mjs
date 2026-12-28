@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import { q } from './d1.mjs';
 if (!process.argv.includes('--test')) { console.error('只能對測試版跑，要帶 --test'); process.exit(1); }
-const B = 'https://folk-api-test.folk-tw.workers.dev', CDN = 'https://cdn.folk.tw';
+const B = 'https://folk-api-test.folk-tw.workers.dev', CDN = 'https://cards.folk.tw';
 const POEM = 'guandi_lingqian-1', TEMPLE = 'moi_10478_碧雲宮';
 const reset = () => q('api', 'DELETE FROM quota_use');
 const form = (o, headers = {}) => ({ method: 'POST', body: new URLSearchParams(o), headers });

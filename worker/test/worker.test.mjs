@@ -31,7 +31,7 @@ const settle = () => new Promise((r) => setTimeout(r, 300));
 const opts = (over = {}) => ({
   modules: true, script: readFileSync(join(dir, 'index.js'), 'utf8'),
   compatibilityDate: '2026-07-30', compatibilityFlags: ['nodejs_compat'],
-  bindings: { WRITE_HOST: 'api.folk.tw', CDN_BASE: 'https://cdn.folk.tw', IP_DAILY: '2', DAILY_CAP: '100', SLACK_CHANNEL: 'C', OPENAI_API_KEY: 'test-key', SLACK_BOT_TOKEN: 'x', QUOTA_SALT: 's', GMAIL_CLIENT_ID: 'i', GMAIL_CLIENT_SECRET: 's', GMAIL_REFRESH_TOKEN: 'r', ...over },
+  bindings: { WRITE_HOST: 'api.folk.tw', CDN_BASE: 'https://cards.folk.tw', IP_DAILY: '2', DAILY_CAP: '100', SLACK_CHANNEL: 'C', OPENAI_API_KEY: 'test-key', SLACK_BOT_TOKEN: 'x', QUOTA_SALT: 's', GMAIL_CLIENT_ID: 'i', GMAIL_CLIENT_SECRET: 's', GMAIL_REFRESH_TOKEN: 'r', ...over },
   d1Databases: ['DB', 'LEADS'], r2Buckets: ['ASSETS'], images: { binding: 'IMAGES' },
   serviceBindings: {
     OPENAI: async (req) => { openai.push({ url: req.url, form: await req.formData() }); return openaiReply(); },
@@ -170,7 +170,7 @@ test('上傳照片：成品含疊字層、compose=client 回無字圖並指出�
   const c = await upload(png, { compose: 'client', temple: TEMPLE }, { type: 'image/png', ip: '203.0.113.2' });
   assert.equal(c.status, 200);
   assert.deepEqual([c.headers.get('x-qian-text'), c.headers.get('x-qian-style'), c.headers.get('cache-control')], ['none', '01', 'no-store']);
-  assert.equal(c.headers.get('x-qian-overlay'), `https://cdn.folk.tw/qian/overlay/01/${encodeURIComponent(TEMPLE)}/${POEM}.webp`);
+  assert.equal(c.headers.get('x-qian-overlay'), `https://cards.folk.tw/qian/overlay/01/${encodeURIComponent(TEMPLE)}/${POEM}.webp`);
   const p2 = await sharp(Buffer.from(await c.arrayBuffer())).removeAlpha().raw().toBuffer();
   assert.deepEqual([p2[0], p2[1], p2[2]], [0x44, 0x66, 0x88]);
   // 送給圖像模型的東西裡沒有籤號、廟名、籤詩

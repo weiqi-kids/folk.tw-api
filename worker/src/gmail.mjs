@@ -1,5 +1,5 @@
 // 在 service@yao.care 的 Gmail 建「草稿」，永遠不寄（照 folk.tw-outreach/gmail_draft.py 的切法與 HTML 樣式）。
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/.{76}(?=.)/g, '$&\r\n');
 const word = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?utf-8?B?${Buffer.from(s, 'utf8').toString('base64')}?=`);
 const EMAIL = /^[^\s@<>(),;:"\\[\]\x00-\x1f\x7f-\uffff]+@[a-z0-9.-]+\.[a-z0-9-]+$/i;
@@ -13,7 +13,7 @@ export function parseLetter(text) {
   body = body.replace(/^\s*(-{3,}\s*)+/, '').trimEnd().replace(/\n\s*-{3,}\s*\n\s*$/, '\n').trimEnd();
   return { to, subject: m[1], body };
 }
-/** 信稿只用到段落、引言、分隔線，所以只轉這三種。 */
+/** 信稿只用到段落、引言、分隔線、粗體，所以只轉這四種。 */
 export function toHtml(md) {
   return md.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean).map((b) => {
     if (/^-{3,}$/.test(b)) return '<hr />';

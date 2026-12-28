@@ -29,7 +29,7 @@
 
 與 `server.mjs` 端點、狀態碼、快取標頭、錯誤格式相容；圖片全部預產放 R2，留言、額度、收單放 D1。
 
-- 正式 `folk-api`：D1 `folk-api`（留言、額度、廟名）＋ `folk-temple-leads`（🔴 個資，獨立一庫）＋ R2 `folk-tw-assets/qian/`。
+- 正式 `folk-api`：D1 `folk-api`（留言、額度、廟名）＋ `folk-temple-leads`（🔴 個資，獨立一庫）＋ R2 `folk-tw-cards`（公開網域 `cards.folk.tw`；不放 `folk-tw-assets`，那裡由網站部署流程 sync）。
   切換前只有 `folk-api.folk-tw.workers.dev`，那裡只能讀；POST 只收從 `api.folk.tw` 進來的。
 - 測試 `folk-api-test`：獨立資料庫，OpenAI／Slack 接 `folk-api-mock`。
 - 底圖原檔備份在私有桶 `folk-qian-src`。
