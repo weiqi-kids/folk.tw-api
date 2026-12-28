@@ -1,0 +1,10 @@
+{
+  "name": "folk-api-mock",
+  "account_id": "0850bcc93738258eaea51a046fda48fa",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "r2_buckets": [{ "binding": "ASSETS", "bucket_name": "folk-qian-src" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "folk-api-test", "database_id": "b995bf7b-2b66-49bb-ada9-41fef0c90dee" }]
+}

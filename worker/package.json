@@ -1,0 +1,11 @@
+{
+  "name": "folk-api-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "deploy": "wrangler deploy",
+    "deploy:test": "wrangler deploy --env test"
+  },
+  "devDependencies": { "esbuild": "^0.25.0", "miniflare": "4.20260730.0", "sharp": "^0.35.6" }
+}

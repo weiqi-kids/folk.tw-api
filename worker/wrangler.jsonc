@@ -1,0 +1,50 @@
+{
+  // 正式版 folk-api。部署：cd worker && npx wrangler deploy（測試版加 --env test）。
+  // 金鑰一律 `wrangler secret put`，不寫在這裡：OPENAI_API_KEY、SLACK_BOT_TOKEN、QUOTA_SALT、GMAIL_*（清單見 README）。
+  "name": "folk-api",
+  "account_id": "0850bcc93738258eaea51a046fda48fa",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // 🔴 invocation_logs 關掉：它會把來源 IP 等請求標頭寫進記錄。自己的 console 訊息不含個資。
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "vars": {
+    "WRITE_HOST": "api.folk.tw", // 只有從這個網域進來的 POST 才收，切換前 workers.dev 只能讀
+    "CDN_BASE": "https://cdn.folk.tw",
+    "OPENAI_IMAGE_MODEL": "gpt-image-2",
+    "OPENAI_IMAGE_QUALITY": "medium",
+    "IP_DAILY": "5",
+    "DAILY_CAP": "80",
+    "SLACK_CHANNEL": "C0BCPHBF1ML"
+  },
+  "r2_buckets": [{ "binding": "ASSETS", "bucket_name": "folk-tw-assets" }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "folk-api", "database_id": "f2b19b98-ba58-468d-83cf-3d4c3bb32591" },
+    { "binding": "LEADS", "database_name": "folk-temple-leads", "database_id": "722bc862-3cbc-4a44-a8b0-6f6bcbd5ec1c" }
+  ],
+  "images": { "binding": "IMAGES" },
+  "env": {
+    // 測試版：獨立的 D1（只有假資料），OpenAI／Slack／Gmail 全部接到 folk-api-mock，不碰外部。
+    "test": {
+      "name": "folk-api-test",
+      "workers_dev": true,
+      "vars": {
+        "WRITE_HOST": "*", "CDN_BASE": "https://cdn.folk.tw", "OPENAI_IMAGE_MODEL": "gpt-image-2", "OPENAI_IMAGE_QUALITY": "medium",
+        "IP_DAILY": "5", "DAILY_CAP": "12", "SLACK_CHANNEL": "TEST",
+        "OPENAI_API_KEY": "mock", "SLACK_BOT_TOKEN": "mock", "QUOTA_SALT": "test"
+      },
+      "r2_buckets": [{ "binding": "ASSETS", "bucket_name": "folk-tw-assets" }],
+      "d1_databases": [
+        { "binding": "DB", "database_name": "folk-api-test", "database_id": "b995bf7b-2b66-49bb-ada9-41fef0c90dee" },
+        { "binding": "LEADS", "database_name": "folk-temple-leads-test", "database_id": "a2ed7fa3-08d9-4980-9850-881eeea37df9" }
+      ],
+      "images": { "binding": "IMAGES" },
+      "services": [
+        { "binding": "OPENAI", "service": "folk-api-mock" },
+        { "binding": "SLACK_FETCHER", "service": "folk-api-mock" }
+      ]
+    }
+  }
+}
