@@ -33,7 +33,8 @@
   切換前只有 `folk-api.folk-tw.workers.dev`，那裡只能讀；POST 只收從 `api.folk.tw` 進來的。
 - 測試 `folk-api-test`：獨立資料庫，OpenAI／Slack 接 `folk-api-mock`。
 - 底圖原檔備份在私有桶 `folk-qian-src`。
-- 金鑰（`wrangler secret put`）：`OPENAI_API_KEY`、`SLACK_BOT_TOKEN`、`QUOTA_SALT`；`GMAIL_CLIENT_ID`／`GMAIL_CLIENT_SECRET`／`GMAIL_REFRESH_TOKEN` 有設才會建回覆草稿。
+- 金鑰（`wrangler secret put`）：`OPENAI_API_KEY`、`SLACK_BOT_TOKEN`、`QUOTA_SALT`；`GMAIL_CLIENT_ID`／`GMAIL_CLIENT_SECRET`／`GMAIL_REFRESH_TOKEN` 有設才會建回覆草稿。🔴 這份憑證的權限含寄信：只放正式 Worker，程式只准建草稿、不可加寄信路徑（測試會擋）。
+- 待接看板：有新單時要能通知看板，只含件數與時間、不含個資。
 - 🔴 能讀寫 D1 的 Cloudflare 權杖＝讀得到宮廟聯絡資料。D1 權限是整個帳戶的，不要把這種權杖放進別人能改流程的 repo。
 
 | 要做什麼 | 指令 |

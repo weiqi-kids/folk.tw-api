@@ -256,3 +256,9 @@ test('信稿：與主機版 lead-draft.mjs 逐字相同；MIME 收件人不能�
   }
   assert.match(buildMime({ to: 'a@b.tw,c@d.tw', subject: 's', body: 'b' }, 'service@yao.care'), /^To: service@yao\.care\r\n/);
 });
+
+test('Gmail 只准建草稿：程式裡沒有寄信端點', () => {
+  const src = readFileSync(join(HERE, '../src/gmail.mjs'), 'utf8') + readFileSync(join(HERE, '../src/leads.mjs'), 'utf8');
+  assert.ok(!/\/send\b|smtp/i.test(src));
+  assert.deepEqual([...src.matchAll(/\$\{api\}(\/[\w/]+)/g)].map((m) => m[1]), ['/profile', '/drafts']);
+});
