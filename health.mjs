@@ -20,7 +20,7 @@ export function whispersWaiting(dir) {
   return rows.length ? { count: rows.length, oldest: rows.map((r) => r.ts).sort()[0] } : { count: 0 };
 }
 
-export function makeHealth({ poemCount, whispersDir, storeDirs, probeUrl, fetchImpl = fetch }) {
+export function makeHealth({ poemCount, whispersDir, storeDirs, probeUrl, jobs = () => [], fetchImpl = fetch }) {
   let image = { at: 0, ok: true };
   return async () => {
     const bad = [];
@@ -41,6 +41,7 @@ export function makeHealth({ poemCount, whispersDir, storeDirs, probeUrl, fetchI
       max_age_hours: 0,
       ...(bad.length ? { problem: bad.map((k) => PROBLEMS[k]).join('、') } : {}),
       waiting,
+      jobs: jobs(), // 例行工作失敗不影響 ok，由看板各自顯示
     };
   };
 }

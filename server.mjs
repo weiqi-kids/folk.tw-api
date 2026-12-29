@@ -39,6 +39,7 @@ import { submitLead } from './leads.mjs';
 import { sniffImage } from './image-guard.mjs';
 import { npmHop } from './client-ip.mjs';
 import { makeHealth } from './health.mjs';
+import { makeJobs } from './jobs.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 
@@ -242,6 +243,12 @@ app.get('/healthz', (req, res) => {
 
 // 總管看板讀的狀態（/healthz 只看金鑰有沒有設，不代表功能正常）。
 const health = makeHealth({
+  jobs: makeJobs({
+    deploy: '/root/.config/folk-tw/local-deploy-state.json',
+    traffic: '/mnt/folk-tw/folk.tw/data/seo-daily',   // 收集程式直接寫在主樹
+    usage: '/root/.config/folk-tw/cf-usage.json',
+    intake: '/root/.config/folk-tw/intake/inbox/state.json',
+  }),
   // 從網站的底圖清單取第一張，換版本或檔名時不會誤報
   probeUrl: () => {
     const m = JSON.parse(readFileSync(`${FOLK}/src/data/qian-card-bg.json`, 'utf8'));
