@@ -10,7 +10,6 @@ export const PROBLEMS = {
   store: '留言或索取單存不進去',
   image: '籤詩圖的底圖連不到',
 };
-const PROBE = 'https://cards.folk.tw/bg/v1/s/01/liushi_jiazi-1.jpg';
 
 /** 待審留言；held.json 列的是看過、決定留著不刊的（例如求助內容），不再重複提醒。 */
 export function whispersWaiting(dir) {
@@ -21,7 +20,7 @@ export function whispersWaiting(dir) {
   return rows.length ? { count: rows.length, oldest: rows.map((r) => r.ts).sort()[0] } : { count: 0 };
 }
 
-export function makeHealth({ poemCount, whispersDir, storeDirs, probeUrl = process.env.CARD_PROBE_URL || PROBE, fetchImpl = fetch }) {
+export function makeHealth({ poemCount, whispersDir, storeDirs, probeUrl, fetchImpl = fetch }) {
   let image = { at: 0, ok: true };
   return async () => {
     const bad = [];
@@ -32,7 +31,7 @@ export function makeHealth({ poemCount, whispersDir, storeDirs, probeUrl = proce
       waiting = [{ key: 'whispers', label: '留言待審', ...whispersWaiting(whispersDir) }];
     } catch { bad.push('store'); }
     if (Date.now() - image.at > 5 * 60_000) {
-      const ok = await fetchImpl(probeUrl, { method: 'HEAD', signal: AbortSignal.timeout(4000) }).then((r) => r.ok, () => false);
+      const ok = await (async () => (await fetchImpl(probeUrl(), { method: 'HEAD', signal: AbortSignal.timeout(4000) })).ok)().catch(() => false);
       image = { at: ok ? Date.now() : Date.now() - 4 * 60_000, ok }; // 失敗一分鐘後就再試
     }
     if (!image.ok) bad.push('image');

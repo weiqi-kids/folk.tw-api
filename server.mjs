@@ -242,6 +242,11 @@ app.get('/healthz', (req, res) => {
 
 // 總管看板讀的狀態（/healthz 只看金鑰有沒有設，不代表功能正常）。
 const health = makeHealth({
+  // 從網站的底圖清單取第一張，換版本或檔名時不會誤報
+  probeUrl: () => {
+    const m = JSON.parse(readFileSync(`${FOLK}/src/data/qian-card-bg.json`, 'utf8'));
+    return `https://cards.folk.tw/bg/${m.version}/s/01/${m.styles['01'][0]}.jpg`;
+  },
   poemCount: () => data().poems.size,
   whispersDir: join(ROOT, 'whispers'),
   storeDirs: [join(ROOT, 'whispers'), dirname(process.env.TEMPLE_LEADS_FILE || '/root/.config/folk-tw/temple-leads.jsonl')],

@@ -24,3 +24,8 @@
 - **上傳**：檔頭 magic bytes 只收 JPEG／PNG／WebP，其他 415；超過 8MB 回 413。
 - **sharp**：一律經 `img()`（`limitInputPixels`、`failOn: 'warning'`），用不到的解碼器（HEIF、TIFF…）以 `sharp.block` 封鎖。
 - **測試**：`npm test`（起子行程＋本機 mock OpenAI，不燒額度；`OPENAI_BASE_URL` 指向 mock）。
+
+## 狀態回報（`GET /health.json`）
+
+給總管看板讀：實際檢查籤文資料、留言與索取單能不能存、籤詩圖底圖連不連得到，壞了回 `ok:false` 與固定句子。`waiting` 是等站主處理的件數（待審留言），不算故障。
+看過但決定不刊也不退的留言，把 id 加進 `whispers/held.json`，就不會一直提醒。`/healthz` 只看 OpenAI 金鑰有沒有設，**不能用來判斷功能正常**。

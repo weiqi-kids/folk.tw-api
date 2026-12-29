@@ -7,7 +7,7 @@ import { makeHealth } from '../health.mjs';
 
 const setup = (over = {}) => {
   const dir = mkdtempSync(join(tmpdir(), 'health-'));
-  return { dir, health: makeHealth({ poemCount: () => 756, whispersDir: dir, storeDirs: [dir], fetchImpl: async () => ({ ok: true }), ...over }) };
+  return { dir, health: makeHealth({ poemCount: () => 756, whispersDir: dir, storeDirs: [dir], probeUrl: () => 'https://x/', fetchImpl: async () => ({ ok: true }), ...over }) };
 };
 const row = (id, ts) => JSON.stringify({ id, ts, ip: 'x', poem: 'p', stage: 'passed', text: '私人內容' });
 
