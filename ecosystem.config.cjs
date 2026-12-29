@@ -8,7 +8,8 @@ module.exports = {
       cwd: __dirname,
       script: 'server.mjs',
       node_args: '--env-file-if-exists=/mnt/folk-tw/folk.tw-api/.env',
-      env: { PORT: 8495 },
+      // 籤文資料讀部署用的專用工作樹（每 5 分鐘對齊 origin/main）；共用主樹會落後，新籤系會整套 404（2026-12-29 白沙屯媽祖籤）。
+      env: { PORT: 8495, FOLK_DIR: '/opt/folk-tw-cron/scripts' },
       max_memory_restart: '400M',
     },
   ],

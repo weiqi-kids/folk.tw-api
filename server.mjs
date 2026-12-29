@@ -38,6 +38,7 @@ import { submitWhisper, approvedFor } from './whispers.mjs';
 import { submitLead } from './leads.mjs';
 import { sniffImage } from './image-guard.mjs';
 import { npmHop } from './client-ip.mjs';
+import { makeHealth } from './health.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 
@@ -237,6 +238,17 @@ app.post('/v1/temple-lead', express.urlencoded({ extended: false, limit: '8kb' }
 app.get('/healthz', (req, res) => {
   if (!process.env.OPENAI_API_KEY) return res.status(503).json({ ok: false, reason: 'no_api_key' });
   res.json({ ok: true });
+});
+
+// 總管看板讀的狀態（/healthz 只看金鑰有沒有設，不代表功能正常）。
+const health = makeHealth({
+  poemCount: () => data().poems.size,
+  whispersDir: join(ROOT, 'whispers'),
+  storeDirs: [join(ROOT, 'whispers'), dirname(process.env.TEMPLE_LEADS_FILE || '/root/.config/folk-tw/temple-leads.jsonl')],
+});
+app.get('/health.json', async (req, res) => {
+  const h = await health();
+  res.set('Cache-Control', 'no-store').json(h);
 });
 
 // 風格清單（2026-08-15）：前端風格選擇器的資料源；縮圖走 /style-thumbs 靜態（長快取）。
