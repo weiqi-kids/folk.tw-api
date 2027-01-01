@@ -20,7 +20,15 @@ export function whispersWaiting(dir) {
   return rows.length ? { count: rows.length, oldest: rows.map((r) => r.ts).sort()[0] } : { count: 0 };
 }
 
-export function makeHealth({ poemCount, whispersDir, storeDirs, probeUrl, jobs = () => [], fetchImpl = fetch }) {
+/** 近 14 天的新索取單；只給件數與最早時間。有沒有回覆程式看不出來，所以滿 14 天自動不再提醒。 */
+export function leadsWaiting(file, now = Date.now()) {
+  if (!file || !existsSync(file)) return { count: 0 };
+  const ts = readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).ts)
+    .filter((t) => now - Date.parse(t) < 14 * 86_400_000).sort();
+  return ts.length ? { count: ts.length, oldest: ts[0] } : { count: 0 };
+}
+
+export function makeHealth({ poemCount, whispersDir, leadsFile, storeDirs, probeUrl, jobs = () => [], fetchImpl = fetch }) {
   let image = { at: 0, ok: true };
   return async () => {
     const bad = [];
@@ -28,7 +36,8 @@ export function makeHealth({ poemCount, whispersDir, storeDirs, probeUrl, jobs =
     let waiting = [];
     try {
       for (const d of storeDirs) accessSync(d, constants.W_OK);
-      waiting = [{ key: 'whispers', label: '留言待審', ...whispersWaiting(whispersDir) }];
+      waiting = [{ key: 'whispers', label: '留言待審', ...whispersWaiting(whispersDir) },
+        { key: 'leads', label: '近 14 天新索取單', ...leadsWaiting(leadsFile) }];
     } catch { bad.push('store'); }
     if (Date.now() - image.at > 5 * 60_000) {
       const ok = await (async () => (await fetchImpl(probeUrl(), { method: 'HEAD', signal: AbortSignal.timeout(4000) })).ok)().catch(() => false);

@@ -14,7 +14,7 @@ import { appendFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { makeLeadDraftAsync } from './lead-draft.mjs';
 
-const LEADS_FILE = process.env.TEMPLE_LEADS_FILE || '/root/.config/folk-tw/temple-leads.jsonl';
+export const LEADS_FILE = process.env.TEMPLE_LEADS_FILE || '/root/.config/folk-tw/temple-leads.jsonl';
 const SLACK_TOKEN_FILE = process.env.FOLK_SLACK_TOKEN_FILE || '/root/.config/folk-tw/slack-bot-token';
 const SLACK_CHANNEL = process.env.FOLK_SLACK_CHANNEL || 'C0BCPHBF1ML';
 
