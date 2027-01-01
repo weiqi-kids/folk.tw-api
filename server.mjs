@@ -35,7 +35,7 @@ import { overlaySvg } from './overlay.mjs';
 import { cardStyleSvg } from './style.mjs';
 import { STYLE_PRESETS, DEFAULT_STYLE } from './style-presets.mjs';
 import { submitWhisper, approvedFor } from './whispers.mjs';
-import { submitLead } from './leads.mjs';
+import { LEADS_FILE, submitLead } from './leads.mjs';
 import { sniffImage } from './image-guard.mjs';
 import { npmHop } from './client-ip.mjs';
 import { makeHealth } from './health.mjs';
@@ -256,7 +256,8 @@ const health = makeHealth({
   },
   poemCount: () => data().poems.size,
   whispersDir: join(ROOT, 'whispers'),
-  storeDirs: [join(ROOT, 'whispers'), dirname(process.env.TEMPLE_LEADS_FILE || '/root/.config/folk-tw/temple-leads.jsonl')],
+  storeDirs: [join(ROOT, 'whispers'), dirname(LEADS_FILE)],
+  leadsFile: LEADS_FILE,
 });
 app.get('/health.json', async (req, res) => {
   const h = await health();
