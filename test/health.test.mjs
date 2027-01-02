@@ -44,7 +44,7 @@ test('索取單只算近 14 天，只給件數與最早時間，不外洩個資'
 test('壞掉要說壞掉', async () => {
   const cases = [[{ poemCount: () => { throw new Error('/secret/path'); } }, '籤文資料讀不到'], [{ poemCount: () => 0 }, '籤文資料讀不到'],
     [{ storeDirs: ['/no/such/dir'] }, '留言或索取單存不進去'], [{ fetchImpl: async () => ({ ok: false }) }, '籤詩圖的底圖連不到'],
-    [{ fetchImpl: async () => { throw new Error('x'); } }, '籤詩圖的底圖連不到']];
+    [{ fetchImpl: async () => { throw new Error('x'); } }, '籤詩圖的底圖連不到'], [{ draftReady: () => false }, '索取單的回覆草稿建不出來']];
   for (const [over, want] of cases) {
     const { dir, health } = setup(over);
     const h = await health();

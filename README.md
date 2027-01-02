@@ -8,6 +8,7 @@
 - **同籤留言（送審制）**：`/v1/whispers`，審核工具 `review-whispers.mjs`
 - **宮廟電子籤索取收單**：`POST /v1/temple-lead`（folk.tw `/for-temples/` 表單）。
   🔴 個資落 `/root/.config/folk-tw/temple-leads.jsonl`（repo 外）＋Slack 通知，log 不記內容；
+  同時在 service@yao.care 的 Gmail 建一封回覆草稿（`gmail-draft.mjs`，只建不寄；授權檔 `~/.config/google/gmail_token.json` 在 repo 外），缺授權檔時 health.json 會報壞；
   與 `OPENAI_API_KEY` 無關，healthz 503 時照常收單
 
 部署：pm2（`ecosystem.config.cjs`，服務名 `folk-qian-api`）。金鑰走 `.env`（不進版控）；

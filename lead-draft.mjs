@@ -5,8 +5,8 @@
 //    **通知不等於工作項目**——草稿匣是站主本來就會打開的地方，把單子變成一封等著按寄出
 //    的信，才不會再漏。folk-outreach 那條線（每日五間）早就這樣做了，本條線是補上同一套。
 //
-// 🔴 只建草稿、永遠不寄：沿用 folk.tw-outreach/gmail_draft.py，它的 scope 只有
-//    gmail.compose，這支程式沒有寄信能力。⛔ 不要為了自動化換成 gmail.send——
+// 🔴 只建草稿、永遠不寄：用本 repo 的 gmail-draft.mjs，授權範圍只有
+//    gmail.compose，也只呼叫建草稿。⛔ 不要為了自動化換成 gmail.send——
 //    寄出前的人工確認是唯一擋得住「用站主的網域寄一封錯信」的東西。
 //
 // 🔴 個資不落 repo：本 repo 為 public，而信稿含姓名電話。信稿檔寫到
@@ -19,14 +19,11 @@
 //       留言逐字放在正文最上面。理由是實際踩過：六筆裡兩筆有留言，一筆是投訴我們資料寫錯、
 //       一筆是香客把索取表單當問事窗口用——**兩筆都不能收到罐頭索取回覆**。
 //       ⛔ 不要改成用關鍵字判斷是不是投訴：猜錯的代價是對著抱怨的人推銷。
-import { execFile, execFileSync } from 'node:child_process';
-import { promisify } from 'node:util';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createDraft } from './gmail-draft.mjs';
 
 const OUTBOX = process.env.LEAD_OUTBOX_DIR || '/root/.config/folk-tw/lead-outbox';
-const DRAFT_PY = process.env.GMAIL_DRAFT_PY || '/mnt/folk-tw/folk.tw-outreach/gmail_draft.py';
-const DRAFT_VENV = process.env.GMAIL_DRAFT_VENV || '/mnt/folk-tw/folk.tw-outreach/.venv/bin/python';
 const SELF = 'service@yao.care';
 
 // 🔴 對方沒填宮廟名時，用 ref（他從哪一間廟的頁面點進來）補回廟名。
@@ -103,7 +100,7 @@ function shortScript(row) {
   ].join('');
 }
 
-/** gmail_draft.py 吃的 markdown（格式契約見該檔 parse_letter）。 */
+/** 存檔用的信稿（含內部備註）；「## 寄件紀錄（內部）」以下永遠不進信。 */
 export function buildLeadLetter(row) {
   const r = routeLead(row);
   const tw = new Date(row.ts).toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' });
@@ -162,32 +159,23 @@ export function buildLeadLetter(row) {
   return [...head, ...lead, replyBody(row), ...tail].join('\n') + '\n';
 }
 
-const execFileP = promisify(execFile);
-
-/**
- * 非同步版：收單當下用這支。
- * 🔴 收單的 HTTP 回應**不可以**等 Gmail API——建草稿要好幾秒，同步跑會讓填表的人
- *    盯著轉圈圈，甚至以為沒送出去而重送。檔案先落、草稿後建，與 Slack 通知同一個模式。
- */
-export async function makeLeadDraftAsync(row) {
-  mkdirSync(OUTBOX, { recursive: true });
-  const file = `${row.ts.replace(/[:.]/g, '-')}.md`;
-  writeFileSync(join(OUTBOX, file), buildLeadLetter(row), { mode: 0o600 });
-  await execFileP(DRAFT_VENV, [DRAFT_PY, OUTBOX, '--letter', file, '--dry-run'], { timeout: 60000 });
-  const { stdout } = await execFileP(DRAFT_VENV, [DRAFT_PY, OUTBOX, '--letter', file], { timeout: 120000 });
-  return { draftId: String(stdout).match(/draft id：(\S+)/)?.[1] ?? '?', file };
+/** 從信稿切出真正要放進草稿的三樣東西；找不到界線就丟錯，寧可不建也不要把內部備註放進信。 */
+export function parseLetter(text) {
+  const to = text.match(/^\*\*Email\*\*：\s*(\S+)\s*$/m), sub = text.match(/^\*\*主旨\*\*：\s*(.+?)\s*$/m);
+  const end = text.lastIndexOf('\n## 寄件紀錄（內部）');
+  if (!to || !sub || end < 0) throw new Error('信稿格式不對');
+  return { to: to[1], subject: sub[1], body: text.slice(sub.index + sub[0].length, end).replace(/^\s*-{3,}\s*/, '').trimEnd() + '\n' };
 }
 
-/** 建草稿（同步版，回填腳本用）。回 { draftId, file }；失敗時丟錯。 */
-export function makeLeadDraft(row, { dry = false } = {}) {
+/**
+ * 寫信稿檔、建草稿。回 { draftId, file }；失敗時丟錯。
+ * 🔴 收單的 HTTP 回應**不可以**等這支——建草稿要好幾秒，會讓填表的人以為沒送出去而重送。
+ *    檔案先落、草稿後建，與 Slack 通知同一個模式。
+ */
+export async function makeLeadDraft(row) {
   mkdirSync(OUTBOX, { recursive: true });
   // 🔴 檔名用時間戳，不可用廟名：全台同名廟極多，同名同日會互相覆蓋而且不會報錯。
-  const file = `${row.ts.replace(/[:.]/g, '-')}.md`;
-  writeFileSync(join(OUTBOX, file), buildLeadLetter(row), { mode: 0o600 });
-  if (dry) return { draftId: '(dry)', file };
-  execFileSync(DRAFT_VENV, [DRAFT_PY, OUTBOX, '--letter', file, '--dry-run'],
-    { encoding: 'utf8', timeout: 60000 });
-  const out = execFileSync(DRAFT_VENV, [DRAFT_PY, OUTBOX, '--letter', file],
-    { encoding: 'utf8', timeout: 120000 });
-  return { draftId: out.match(/draft id：(\S+)/)?.[1] ?? '?', file };
+  const file = `${row.ts.replace(/[:.]/g, '-')}.md`, letter = buildLeadLetter(row);
+  writeFileSync(join(OUTBOX, file), letter, { mode: 0o600 });
+  return { draftId: await createDraft(parseLetter(letter)), file };
 }
