@@ -9,6 +9,7 @@ export const PROBLEMS = {
   data: '籤文資料讀不到',
   store: '留言或索取單存不進去',
   image: '籤詩圖的底圖連不到',
+  draft: '索取單的回覆草稿建不出來',
 };
 
 /** 待審留言；held.json 列的是看過、決定留著不刊的（例如求助內容），不再重複提醒。 */
@@ -28,7 +29,7 @@ export function leadsWaiting(file, now = Date.now()) {
   return ts.length ? { count: ts.length, oldest: ts[0] } : { count: 0 };
 }
 
-export function makeHealth({ poemCount, whispersDir, leadsFile, storeDirs, probeUrl, jobs = () => [], fetchImpl = fetch }) {
+export function makeHealth({ poemCount, whispersDir, leadsFile, storeDirs, probeUrl, jobs = () => [], draftReady = () => true, fetchImpl = fetch }) {
   let image = { at: 0, ok: true };
   return async () => {
     const bad = [];
@@ -44,6 +45,7 @@ export function makeHealth({ poemCount, whispersDir, leadsFile, storeDirs, probe
       image = { at: ok ? Date.now() : Date.now() - 4 * 60_000, ok }; // 失敗一分鐘後就再試
     }
     if (!image.ok) bad.push('image');
+    if (!draftReady()) bad.push('draft');
     return {
       ok: bad.length === 0,
       updated: new Date().toISOString(),

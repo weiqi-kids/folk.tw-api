@@ -12,7 +12,7 @@
 //     ⚠️ 建草稿失敗要發 Slack 出聲，不可以只寫 console.error 就算了（紅線 8：產出歸零不可無聲）。
 import { appendFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { makeLeadDraftAsync } from './lead-draft.mjs';
+import { makeLeadDraft } from './lead-draft.mjs';
 
 export const LEADS_FILE = process.env.TEMPLE_LEADS_FILE || '/root/.config/folk-tw/temple-leads.jsonl';
 const SLACK_TOKEN_FILE = process.env.FOLK_SLACK_TOKEN_FILE || '/root/.config/folk-tw/slack-bot-token';
@@ -40,7 +40,7 @@ export function submitLead(input) {
   appendFileSync(LEADS_FILE, JSON.stringify(row) + '\n');
   notifySlack(row).catch((e) => console.error('[lead] Slack 通知失敗（收單已落檔）:', e.message));
   // 🔴 失敗要出聲：草稿沒建成而沒人知道，就退回「單子躺在 jsonl 裡沒人回」的老問題。
-  makeLeadDraftAsync(row).catch((e) => {
+  makeLeadDraft(row).catch((e) => {
     console.error('[lead] Gmail 草稿建立失敗（收單已落檔）:', e.message);
     slackText(`⚠️ 電子籤收單已落檔，但 Gmail 草稿沒建成——這一筆要手動回覆\n• 送單時間：${row.ts}\n• 錯誤：${String(e.message).slice(0, 200)}`)
       .catch(() => {});

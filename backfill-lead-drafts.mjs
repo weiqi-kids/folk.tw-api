@@ -18,12 +18,12 @@ for (const row of rows) {
   const r = routeLead(row);
   if (!write) { console.log(`（乾跑）${row.ts} → To ${r.to} ${r.tag}`); continue; }
   try {
-    const { draftId, file } = makeLeadDraft(row);
+    const { draftId, file } = await makeLeadDraft(row);
     done[row.ts] = { draftId, file, at: new Date().toISOString() };
     made += 1;
     console.log(`✓ ${row.ts} → To ${r.to} ${r.tag}　draft ${draftId}`);
   } catch (e) {
-    console.error(`✗ ${row.ts} 建草稿失敗：${String(e.stdout || '') + String(e.stderr || '') || e.message}`.slice(0, 300));
+    console.error(`✗ ${row.ts} 建草稿失敗：${e.message}`.slice(0, 300));
   }
 }
 if (write) writeFileSync(DONE, JSON.stringify(done, null, 2) + '\n', { mode: 0o600 });

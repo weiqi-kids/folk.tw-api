@@ -39,6 +39,7 @@ import { LEADS_FILE, submitLead } from './leads.mjs';
 import { sniffImage } from './image-guard.mjs';
 import { npmHop } from './client-ip.mjs';
 import { makeHealth } from './health.mjs';
+import { draftReady } from './gmail-draft.mjs';
 import { makeJobs } from './jobs.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -258,6 +259,7 @@ const health = makeHealth({
   whispersDir: join(ROOT, 'whispers'),
   storeDirs: [join(ROOT, 'whispers'), dirname(LEADS_FILE)],
   leadsFile: LEADS_FILE,
+  draftReady,
 });
 app.get('/health.json', async (req, res) => {
   const h = await health();
